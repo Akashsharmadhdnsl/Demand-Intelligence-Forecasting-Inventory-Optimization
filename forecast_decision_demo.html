@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Which forecast should a store trust?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F5F7; --card:#FFFFFF; --ink:#14202B; --mute:#55646F; --line:#D5DDE3;
+  --teal:#0F766E; --teal-soft:#D5EFEA; --amber:#B45309; --amber-soft:#FBE9D2; --bar:#9AA9B4;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F171D; --card:#17222B; --ink:#E7EEF3; --mute:#9BAAB5; --line:#2A3945;
+    --teal:#4FD1C0; --teal-soft:#16413D; --amber:#F2B261; --amber-soft:#3B2A14; --bar:#566874;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F171D; --card:#17222B; --ink:#E7EEF3; --mute:#9BAAB5; --line:#2A3945;
+  --teal:#4FD1C0; --teal-soft:#16413D; --amber:#F2B261; --amber-soft:#3B2A14; --bar:#566874;
+}
+html{color-scheme:light dark;scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 "Public Sans",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 56px}
+h1{font:700 clamp(26px,5vw,38px)/1.15 Bitter,Georgia,serif;margin:0 0 10px}
+h2{font:600 19px/1.3 Bitter,Georgia,serif;margin:0 0 8px}
+p{margin:0 0 12px}
+.lead{color:var(--mute);max-width:62ch}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+button.opt{font:500 15px "Public Sans",sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--line);
+  border-radius:8px;padding:9px 14px;cursor:pointer;min-height:44px}
+button.opt[aria-pressed="true"]{border-color:var(--teal);background:var(--teal-soft);color:var(--ink);font-weight:600}
+button.opt:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.label{font-weight:600;font-size:14px;color:var(--mute);margin:14px 0 4px}
+.answer{border-left:5px solid var(--teal);padding:4px 0 4px 14px;margin:6px 0 4px}
+.answer.warn{border-color:var(--amber)}
+.big{font:700 clamp(22px,4.5vw,30px)/1.2 Bitter,Georgia,serif;margin:0}
+.small{font-size:14px;color:var(--mute)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;margin-bottom:8px}
+.tag.ok{background:var(--teal-soft);color:var(--ink)} .tag.no{background:var(--amber-soft);color:var(--ink)}
+/* uncertainty strip */
+.strip{position:relative;height:46px;margin:14px 6px 4px}
+.strip .axis{position:absolute;left:0;right:0;top:22px;height:2px;background:var(--line)}
+.strip .zero{position:absolute;top:8px;bottom:6px;width:2px;background:var(--ink)}
+.strip .range{position:absolute;top:16px;height:14px;border-radius:7px;background:var(--teal)}
+.strip .range.warn{background:var(--amber)}
+.strip .dot{position:absolute;top:12px;width:6px;height:22px;background:var(--ink);border-radius:3px;margin-left:-3px}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:0 6px}
+/* bars */
+.bars{margin-top:8px}
+.bar{display:grid;grid-template-columns:118px 1fr 46px;align-items:center;gap:10px;margin:7px 0;font-size:14px}
+.bar .track{height:18px;background:var(--bg);border-radius:4px;overflow:hidden}
+.bar .fill{height:100%;background:var(--bar);border-radius:4px}
+.bar.best .fill{background:var(--teal)} .bar.base .fill{background:var(--ink)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.bar.best{font-weight:600}
+dl{margin:0} dt{font-weight:600} dd{margin:0 0 8px;color:var(--mute)}
+.foot{font-size:13px;color:var(--mute)}
+@media (max-width:480px){.bar{grid-template-columns:96px 1fr 40px}}
+@media (prefers-reduced-motion:no-preference){.fill,.range,.dot{transition:all .35s ease}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Which forecast should a store trust?</h1>
+  <p class="lead">A store has to order stock before it knows what customers will buy. Order too much and food is wasted. Order too little and shelves run empty. We tested 6 forecasting methods on two real retail datasets. Pick a type of product below to see which method saved the most money.</p>
+
+  <section class="panel" aria-labelledby="pick">
+    <h2 id="pick">1. Pick a store dataset and a product type</h2>
+    <div class="label">Dataset</div>
+    <div class="row" id="dsRow" role="group" aria-label="Dataset"></div>
+    <p class="small" id="dsNote"></p>
+    <div class="label">How does this product sell?</div>
+    <div class="row" id="typeRow" role="group" aria-label="Product type"></div>
+    <p class="small" id="typeNote"></p>
+  </section>
+
+  <section class="panel" aria-live="polite">
+    <h2>2. What worked best</h2>
+    <div id="tag"></div>
+    <div class="answer" id="answer"><p class="big" id="headline"></p></div>
+    <p id="explain"></p>
+
+    <div class="label">Savings compared with simply repeating last week's order</div>
+    <div class="strip" id="strip" role="img" aria-label="Range of likely savings"></div>
+    <div class="ticks" id="ticks"></div>
+    <p class="small" id="stripNote"></p>
+  </section>
+
+  <section class="panel">
+    <h2>3. Cost of each method</h2>
+    <p class="small">Total cost per unit sold (lost sales plus wasted stock). Shorter bar is cheaper.</p>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section class="panel">
+    <h2>What the words mean</h2>
+    <dl>
+      <dt>Repeat last week</dt><dd>The baseline. Order what sold last week. Any method has to beat this to be worth using.</dd>
+      <dt>TSB (Teunter-Syntetos-Babai) and Croston</dt><dd>Methods built for products that sell in occasional bursts.</dd>
+      <dt>ETS (Error Trend Seasonality)</dt><dd>A classic method that learns weekly patterns for each product.</dd>
+      <dt>LightGBM (Light Gradient Boosting Machine)</dt><dd>A machine-learning model trained on many products at once.</dd>
+      <dt>Chronos</dt><dd>A pretrained AI forecasting model, used without any extra training.</dd>
+    </dl>
+    <p class="foot">Method: stockout costs 9 times more than leftover stock (an assumption, not store data). Savings are measured on past sales, and stockouts hide some real demand, so true shortage cost is understated. Ranges are 95% bootstrap intervals over products. A range that includes 0% means we cannot tell the method apart from repeating last week. Retail dataset results use the "calibrated on the other two weeks" version. Each dataset has only a few test weeks, so real uncertainty is larger than shown.</p>
+  </section>
+</main>
+
+<script>
+const METHODS={SN:"Repeat last week",ETS:"ETS",CR:"Croston",TSB:"TSB",LG:"LightGBM",CH:"Chronos"};
+const TYPES={
+  smooth:{name:"Steady seller",note:"Sells most days in similar amounts, like milk or bread."},
+  erratic:{name:"Up and down",note:"Sells most days but the amounts swing a lot."},
+  intermittent:{name:"Occasional seller",note:"Many days with nothing sold, small amounts when it does."},
+  lumpy:{name:"Rare big sales",note:"Many empty days, then occasional large sales."}
+};
+const DATA={
+  m5:{name:"M5 (Walmart, 5 years of daily sales)",
+    note:"Long history, 28-day forecasts. 800 products sampled, 200 per type.",
+    t:{
+      smooth:{cost:{CH:.612,CR:.577,ETS:.661,LG:.612,SN:.650,TSB:.634},best:"CR",save:11.2,lo:2.3,hi:18.7,
+        say:"Croston saved about 11% over repeating last week. This is a surprising result for a steady seller, so we want to re-check it before relying on it."},
+      erratic:{cost:{CH:1.201,CR:1.259,ETS:1.276,LG:1.352,SN:1.307,TSB:1.258},best:"CH",save:8.0,lo:3.1,hi:12.8,
+        say:"The pretrained AI model, Chronos, did best with no setup for each product."},
+      intermittent:{cost:{CH:1.397,CR:1.460,ETS:1.241,LG:1.307,SN:1.339,TSB:1.325},best:"ETS",save:7.2,lo:1.9,hi:11.9,
+        say:"The classic ETS method won. Chronos looked accurate here but its orders cost more than the baseline, because it predicted close to zero on most days."},
+      lumpy:{cost:{CH:1.444,CR:1.484,ETS:1.427,LG:1.384,SN:1.397,TSB:1.335},best:"TSB",save:4.4,lo:1.0,hi:8.0,
+        say:"TSB, built for bursty sales, won by a small but clear margin."}
+    }},
+  fresh:{name:"FreshRetailNet-50K (fresh food, 90 days)",
+    note:"Short history, 7-day forecasts, with sold-out days. 800 products sampled, 200 per type.",
+    t:{
+      smooth:{cost:{CH:.525,CR:.549,ETS:.543,LG:.579,SN:.527,TSB:.504},best:"TSB",save:4.3,lo:1.1,hi:7.3,
+        say:"TSB came out slightly ahead, but the result changes depending on how we calibrate, so treat it as likely rather than certain."},
+      erratic:{cost:{CH:1.672,CR:1.948,ETS:1.441,LG:1.788,SN:1.367,TSB:1.458},best:"SN",save:-6.7,lo:-8.6,hi:-4.6,
+        say:"Nothing beat repeating last week. LightGBM had the best accuracy score here but its orders cost about 30% more."},
+      intermittent:{cost:{CH:.737,CR:.714,ETS:.671,LG:.673,SN:.632,TSB:.598},best:"TSB",save:5.4,lo:2.2,hi:8.4,
+        say:"TSB saved about 5%, and this held under every cost setting we tried. Most of these products are often sold out, so many empty days are lost sales, not lack of demand."},
+      lumpy:{cost:{CH:2.163,CR:2.175,ETS:1.845,LG:1.744,SN:1.811,TSB:1.802},best:null,save:3.7,lo:-1.9,hi:8.9,
+        say:"No stable winner. LightGBM looked best on one setting, but its range includes zero and it lost on another."}
+    }}
+};
+let ds="m5",ty="smooth";
+const $=id=>document.getElementById(id);
+function btn(label,pressed,fn){const b=document.createElement("button");b.className="opt";b.textContent=label;
+  b.setAttribute("aria-pressed",pressed);b.onclick=fn;return b}
+function render(){
+  const D=DATA[ds],T=D.t[ty];
+  $("dsRow").replaceChildren(...Object.keys(DATA).map(k=>btn(k==="m5"?"M5 (Walmart)":"FreshRetailNet-50K",k===ds,()=>{ds=k;render()})));
+  $("typeRow").replaceChildren(...Object.keys(TYPES).map(k=>btn(TYPES[k].name,k===ty,()=>{ty=k;render()})));
+  $("dsNote").textContent=D.name+". "+D.note;
+  $("typeNote").textContent=TYPES[ty].note;
+
+  const win=T.best&&T.best!=="SN"&&T.lo>0, none=T.best==="SN"||!T.best||T.lo<=0&&T.best!=="SN";
+  const good=win;
+  $("tag").innerHTML=`<span class="tag ${good?"ok":"no"}">${good?"A method clearly beat the baseline":(T.best==="SN"?"Nothing beat the baseline":"No clear winner")}</span>`;
+  $("answer").className="answer"+(good?"":" warn");
+  $("headline").textContent=good
+    ?`${METHODS[T.best]} saves about ${T.save}% (between ${T.lo}% and ${T.hi}%)`
+    :(T.best==="SN"?"Repeat last week's order":"No method is clearly better than repeating last week");
+  $("explain").textContent=T.say;
+
+  // strip: axis -25..+25
+  const min=-25,max=25,pos=v=>((Math.max(min,Math.min(max,v))-min)/(max-min)*100);
+  $("strip").innerHTML=`<div class="axis"></div><div class="zero" style="left:${pos(0)}%"></div>
+    <div class="range ${good?"":"warn"}" style="left:${pos(T.lo)}%;width:${pos(T.hi)-pos(T.lo)}%"></div>
+    <div class="dot" style="left:${pos(T.save)}%"></div>`;
+  $("ticks").innerHTML=`<span>25% worse</span><span>same as baseline</span><span>25% cheaper</span>`;
+  $("stripNote").textContent=good
+    ?"The whole range sits to the right of the baseline line, so the saving is unlikely to be luck."
+    :(T.best==="SN"
+      ?"The strip shows the closest alternative (TSB). Its whole range sits left of the baseline line, so it costs more than repeating last week."
+      :"The range touches or crosses the baseline line, so we cannot rule out that the difference is luck.");
+
+  const vals=Object.entries(T.cost).sort((a,b)=>a[1]-b[1]), top=Math.max(...vals.map(v=>v[1]));
+  $("bars").innerHTML=vals.map(([k,v])=>`<div class="bar ${k===T.best?"best":""} ${k==="SN"?"base":""}">
+    <span>${METHODS[k]}</span><div class="track"><div class="fill" style="width:${v/top*100}%"></div></div><span class="v">${v.toFixed(2)}</span></div>`).join("");
+}
+render();
+</script>
+</body>
+</html>
